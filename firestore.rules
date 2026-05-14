@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation for User entity
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email', 'createdAt']) &&
+             data.keys().size() <= 5 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.createdAt == request.time;
+    }
+
+    // Validation for AgendaItem entity
+    function isValidAgendaItem(data) {
+      return data.keys().hasAll(['title', 'date', 'type', 'completed', 'priority', 'userId', 'createdAt', 'updatedAt']) &&
+             data.keys().size() <= 10 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.type in ['task', 'event'] &&
+             data.completed is bool &&
+             data.priority in ['low', 'medium', 'high'] &&
+             data.userId == request.auth.uid &&
+             data.createdAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL']) &&
+                      incoming().displayName is string && incoming().displayName.size() <= 100;
+
+      // Agenda items subcollection
+      match /items/{itemId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidAgendaItem(incoming()) && incoming().createdAt == request.time;
+        allow update: if isOwner(userId) && isValidAgendaItem(incoming()) && (
+          // Action: Mark as completed
+          (incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])) ||
+          // Action: Edit content
+          (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'date', 'type', 'priority', 'updatedAt']))
+        ) && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Fredoka", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply font-sans bg-[#FDFCF0] text-slate-900;
+  }
+}
+
+@layer components {
+  .vibrant-card {
+    @apply rounded-[2.5rem] border-4 border-black shadow-[8px_8px_0px_#000] transition-all;
+  }
+  
+  .vibrant-pill {
+    @apply border-2 border-black rounded-full font-bold uppercase tracking-wider transition-all;
+  }
+  
+  .task-card {
+    @apply border-[3px] border-black rounded-[1.5rem] shadow-[4px_4px_0px_#000] p-4 transition-all;
+  }
+}
